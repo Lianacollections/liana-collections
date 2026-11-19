@@ -91,14 +91,14 @@ function Menu() {
 }
 
 /**
- * Back to the owner area. Only Liana sees it: it shows when the shop owner's account is signed in on this phone
- * (shoppers can't sign in at all), so she can look at the shop and go straight back to her orders.
+ * Back to the owner area on a computer. Only Liana sees it: it shows when the shop owner's account is signed in
+ * (shoppers can't sign in at all). On a phone it is the Admin tab in the bottom bar instead.
  */
-function OwnerButton({ className = '', label = 'Owner area' }: { className?: string; label?: string }) {
+function AdminButton() {
   if (!useIsAdmin()) return null;
   return (
-    <Link to="/admin" className={`flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink font-bold text-white ${className}`}>
-      <Icon name="grid" size={14} stroke={2.2} /> {label}
+    <Link to="/admin" className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-4 py-2 text-xs font-bold text-white">
+      <Icon name="chart" size={14} stroke={2.2} /> Admin
     </Link>
   );
 }
@@ -110,7 +110,6 @@ function Header() {
       <div className="flex items-center justify-between px-[18px] pb-[18px] pt-[22px] md:hidden">
         <Link to="/" aria-label={`${SHOP.name}, home`}><Logo /></Link>
         <div className="flex items-center gap-2.5">
-          <OwnerButton className="h-10 px-3.5 text-xs" label="Owner" />
           <Link to="/shop#search" aria-label="Search" className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-pop">
             <Icon name="search" size={17} />
           </Link>
@@ -127,7 +126,7 @@ function Header() {
           <Link to="/" aria-label={`${SHOP.name}, home`} className="justify-self-start"><Logo /></Link>
           <Menu />
           <div className="flex items-center gap-6 justify-self-end">
-            <OwnerButton className="px-4 py-2 text-xs" />
+            <AdminButton />
             <Link to="/shop#search" aria-label="Search" className="flex items-center text-ink/70 hover:text-ink">
               <Icon name="search" size={19} stroke={1.8} />
             </Link>
@@ -150,6 +149,7 @@ const TABS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
 ];
 
 function TabBar() {
+  const isAdmin = useIsAdmin();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-line bg-white pb-[max(18px,env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_20px_rgba(60,54,150,0.06)] md:hidden">
       {TABS.map((t) => (
@@ -169,6 +169,13 @@ function TabBar() {
         <Icon name="whatsapp" size={20} stroke={2} />
         <span className="text-[9px] font-bold">WhatsApp</span>
       </a>
+      {/* Only when the shop owner is signed in on this phone: straight back to her owner area. */}
+      {isAdmin ? (
+        <Link to="/admin" className="flex w-16 flex-col items-center gap-1 text-muted-3">
+          <Icon name="chart" size={20} stroke={2} />
+          <span className="text-[9px] font-bold">Admin</span>
+        </Link>
+      ) : null}
     </nav>
   );
 }
