@@ -1,0 +1,12 @@
+// Cloudflare hosting for the shop: the built site in ./dist served as static files.
+// Any address that isn't a file (/shop, /admin/orders...) gets index.html, so page refreshes work.
+// Deploy: npm run deploy   (builds with VITE_DEMO=false from .env.production, then uploads)
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "liana-collections",
+  "compatibility_date": "2026-11-07",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

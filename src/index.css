@@ -1,0 +1,445 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+/* The script word in the home headline ("New this week"), self-hosted like the main font. */
+@import '@fontsource/kaushan-script/latin-400.css';
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-script: 'Kaushan Script', cursive;
+
+  /*
+   * The palette (the user's, inspired by a soft-wash shop page): periwinkle #8D89F0 as the brand colour,
+   * pale lavender #E9E8F8 behind things, sunset yellow #FFC15E for badges and warmth, ink for text.
+   * Before it, the shop was gold #F2A900 on cream #FAF6EC with brown #B45309 for links.
+   */
+  --color-brand: #8d89f0; /* periwinkle: active pills, highlights, profit card */
+  --color-brand-deep: #7570e8;
+  --color-brand-ink: #2b2673; /* text on periwinkle */
+  --color-sun: #ffc15e; /* sunset yellow */
+  --color-ink: #14141f;
+  --color-ink-2: #25232f;
+  /* Highlights are sunset yellow: filled (bg-sun) with dark text, or as small yellow pills. For links and small text,
+     a deeper sunset tone, because #FFC15E itself is too light to read as text on the pale background. */
+  --color-accent: #a35f00;
+  --color-tint: #ecebfb;
+  --color-cream: #f7f6fc; /* the page: a very light lavender */
+  --color-line: #e6e4f4;
+  --color-ph: #eceaf7;
+  --color-ph-icon: #b8b4e0;
+  --color-badge: #ffc15e;
+  --color-badge-ink: #5a3b00;
+  --color-wa: #25d366;
+  --color-wa-deep: #1da851;
+  --color-ok: #1aa352;
+  --color-ok-ink: #137a3e;
+  --color-ok-tint: #e9f9ef;
+  --color-bad: #e0483e;
+  --color-bad-ink: #c4342b;
+  --color-bad-tint: #fdeae8;
+  --color-warn-tint: #fdeedb;
+  --color-muted: #6e6e80;
+  --color-muted-2: #8a8a9c;
+  --color-muted-3: #a0a0b2;
+
+  /* Shadows carry a little of the lavender, so they sit on the wash instead of looking grey. */
+  --shadow-card: 0 6px 18px rgba(60, 54, 150, 0.06);
+  --shadow-card-sm: 0 4px 14px rgba(60, 54, 150, 0.06);
+  --shadow-lift: 0 14px 30px rgba(60, 54, 150, 0.12);
+  --shadow-pop: 0 4px 12px rgba(60, 54, 150, 0.1);
+
+  /* Motion. One set of curves for the whole site. */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1); /* entering, pressing */
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1); /* moving across the screen */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* sheets, iOS-like */
+  --ease-in-out-soft: cubic-bezier(0.37, 0, 0.63, 1); /* easeInOutSine: slow, even crossfades (home banner) */
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent; /* no grey flash on tap; :active gives feedback instead */
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable; /* pages with and without a scrollbar line up */
+  }
+  body {
+    margin: 0;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--color-tint);
+    color: var(--color-ink);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Press feedback: every control answers the moment a finger or mouse goes down. */
+  a,
+  button,
+  [role='button'] {
+    touch-action: manipulation; /* no double-tap-zoom wait */
+    -webkit-user-select: none;
+    user-select: none; /* long-press shouldn't select a button's label */
+    -webkit-touch-callout: none;
+    transition:
+      transform 140ms var(--ease-out-strong),
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 160ms ease,
+      opacity 160ms ease;
+  }
+  a:active,
+  button:not(:disabled):active,
+  [role='button']:active {
+    transform: scale(0.97);
+  }
+  button {
+    cursor: pointer;
+    font-family: inherit;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+    color: var(--color-ink);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-muted-3);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+}
+
+/* Phones zoom into any input under 16px and never zoom back out. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+@layer components {
+  .field {
+    width: 100%;
+    border: 1px solid var(--color-line);
+    background: var(--color-cream);
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    transition:
+      box-shadow 160ms ease,
+      background-color 160ms ease;
+  }
+  .field:focus {
+    outline: none;
+    background: #fff;
+    box-shadow: 0 0 0 1.5px var(--color-brand);
+  }
+  .cell {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    transition:
+      box-shadow 160ms ease,
+      background-color 160ms ease;
+  }
+  .cell:focus {
+    outline: none;
+    background: #fff;
+    box-shadow: 0 0 0 1.5px var(--color-brand);
+  }
+  .card {
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: var(--shadow-card);
+  }
+  .scroll-x {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+  .scroll-y {
+    overflow-y: auto;
+    overscroll-behavior: contain; /* a chat list hitting its end shouldn't drag the page */
+  }
+
+  /* A new message, banner or notice arriving. */
+  .rise {
+    animation: rise 220ms var(--ease-out-strong);
+  }
+
+  /* Page change: the new page settles in. Opacity and transform only. */
+  .page-enter {
+    animation: page-enter 260ms var(--ease-out-strong);
+  }
+
+  /* Product grids: a short cascade the first time a grid shows up. */
+  .stagger > * {
+    animation: rise-in 320ms var(--ease-out-strong) both;
+  }
+  .stagger > *:nth-child(2) { animation-delay: 40ms; }
+  .stagger > *:nth-child(3) { animation-delay: 80ms; }
+  .stagger > *:nth-child(4) { animation-delay: 120ms; }
+  .stagger > *:nth-child(5) { animation-delay: 160ms; }
+  .stagger > *:nth-child(6) { animation-delay: 200ms; }
+  .stagger > *:nth-child(7) { animation-delay: 240ms; }
+  .stagger > *:nth-child(n + 8) { animation-delay: 280ms; }
+
+  /* Cart count confirms that something landed. */
+  .bump {
+    animation: bump 320ms var(--ease-out-strong);
+  }
+
+  /* Toasts: transitions, not keyframes, so a quick second toast retargets smoothly. */
+  .toast {
+    transition:
+      transform 400ms ease,
+      opacity 400ms ease;
+  }
+  .toast[data-state='entering'],
+  .toast[data-state='leaving'] {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  .toast[data-state='leaving'] {
+    transition-duration: 200ms; /* leaving is quicker than arriving */
+  }
+
+  /* Bottom sheet on phones, centred dialog on larger screens. */
+  .backdrop {
+    transition: opacity 240ms var(--ease-out-strong);
+  }
+  .backdrop[data-state='entering'],
+  .backdrop[data-state='leaving'] {
+    opacity: 0;
+  }
+  .sheet {
+    transition:
+      transform 420ms var(--ease-drawer),
+      opacity 240ms var(--ease-out-strong);
+  }
+  .sheet[data-state='entering'],
+  .sheet[data-state='leaving'] {
+    transform: translateY(100%);
+  }
+  .sheet[data-state='leaving'] {
+    transition-duration: 220ms;
+  }
+  @media (min-width: 640px) {
+    .sheet {
+      transition:
+        transform 240ms var(--ease-out-strong),
+        opacity 240ms var(--ease-out-strong);
+    }
+    .sheet[data-state='entering'],
+    .sheet[data-state='leaving'] {
+      transform: scale(0.96);
+      opacity: 0;
+    }
+    .sheet[data-state='leaving'] {
+      transition-duration: 160ms;
+    }
+  }
+
+  /* Sliding indicator under segmented controls and tabs. */
+  .slide-indicator {
+    transition: transform 260ms var(--ease-in-out-strong);
+  }
+
+  /* Switch knob moves with transform, not left/right. */
+  .switch-knob {
+    transition: transform 200ms var(--ease-out-strong);
+  }
+
+  .spin {
+    animation: spin 700ms linear infinite;
+  }
+
+  /* Order placed: the one moment that gets a little celebration. */
+  .done-ring {
+    animation: done-ring 420ms var(--ease-out-strong) both;
+  }
+  .done-check {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 30;
+    animation: draw 360ms var(--ease-out-strong) 180ms forwards;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes bump {
+  40% {
+    transform: scale(1.3);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes done-ring {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lift {
+    transition:
+      transform 200ms var(--ease-out-strong),
+      box-shadow 200ms var(--ease-out-strong);
+  }
+  .lift:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-lift);
+  }
+  .lift .zoom,
+  .hover-zoom .zoom {
+    transition: transform 400ms var(--ease-out-strong);
+  }
+  .lift:hover .zoom,
+  .hover-zoom:hover .zoom {
+    transform: scale(1.04);
+  }
+  .cell:hover {
+    background: var(--color-cream);
+  }
+}
+
+/* Reduced motion means gentler, not none: keep the fades, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .page-enter,
+  .stagger > *,
+  .done-ring {
+    animation: fade 200ms ease both;
+  }
+  .bump,
+  .spin {
+    animation: none;
+  }
+  a:active,
+  button:not(:disabled):active,
+  [role='button']:active {
+    transform: none;
+  }
+  .toast[data-state='entering'],
+  .toast[data-state='leaving'],
+  .sheet[data-state='entering'],
+  .sheet[data-state='leaving'] {
+    transform: none;
+  }
+  .slide-indicator,
+  .switch-knob,
+  .lift,
+  .lift .zoom,
+  .hover-zoom .zoom {
+    transition-duration: 1ms;
+  }
+  .lift:hover,
+  .hover-zoom:hover .zoom {
+    transform: none;
+  }
+}
+
+/* Form labels in the owner sheets. */
+@layer components {
+  .label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  /*
+   * The home page's soft wash behind the header and banner, fading into the page's cream further down.
+   * Soft blobs of colour, no hard edges. The user's palette: pale lavender #E9E8F8 as the base,
+   * periwinkle #8D89F0 and sunset yellow #FFC15E as the blobs (sunset yellow replaced peach #F5B69E).
+   * Shadows on the wash take a matching cool tint.
+   *
+   * The earlier gold version, to switch back: blobs rgb(242 169 0 / 0.26), rgb(255 196 150 / 0.42),
+   * rgb(250 214 120 / 0.3), base #fcefd0 to #fbf1dc, shadow rgb(120 80 0 / 0.12).
+   */
+  :root {
+    --wash-base: #e9e8f8;
+    --wash-shadow: rgb(70 62 170 / 0.14);
+  }
+  .wash {
+    background-color: var(--color-cream);
+    background-image:
+      radial-gradient(52% 34% at 88% 6%, rgb(141 137 240 / 0.38), transparent 72%),
+      radial-gradient(48% 30% at 4% 26%, rgb(255 193 94 / 0.46), transparent 72%),
+      radial-gradient(60% 34% at 62% 46%, rgb(141 137 240 / 0.2), transparent 74%),
+      linear-gradient(180deg, var(--wash-base) 0%, #efeef9 52%, var(--color-cream) 100%);
+    background-repeat: no-repeat;
+    background-size: 100% 1080px;
+  }
+  @media (min-width: 768px) {
+    .wash {
+      background-size: 100% 900px;
+    }
+  }
+}

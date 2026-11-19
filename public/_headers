@@ -1,0 +1,19 @@
+# Cloudflare response headers for the static files (copied into dist/ by the build).
+
+# The alert worker and app manifest must update the day they change.
+/sw.js
+  Cache-Control: no-cache
+/admin.webmanifest
+  Cache-Control: no-cache
+
+# Built scripts and styles have their content hash in the name, so they can be kept for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Every page. The last line lets only this site and the shop's database run code, load photos or receive data;
+# change the database address there if it ever moves.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://rzbpjnzyznyvfbcdceen.supabase.co; font-src 'self' data:; connect-src 'self' https://rzbpjnzyznyvfbcdceen.supabase.co wss://rzbpjnzyznyvfbcdceen.supabase.co; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
