@@ -351,11 +351,16 @@ export function updateProduct(id: string, patch: Partial<Product>): void {
 /* ---------- sales ---------- */
 
 /** A walk-in or hand-recorded sale. Lowers stock and adds a line to the sales log. */
-export function recordSale(input: { productId: string; qty: number; price: number; channel?: SaleChannel }): Sale | null {
+/**
+ * Records a hand-made sale and takes it off stock. `at` (ISO) logs it on an earlier day, a sale she forgot to
+ * record; without it the sale is now. It can't be in the future.
+ */
+export function recordSale(input: { productId: string; qty: number; price: number; channel?: SaleChannel; at?: string }): Sale | null {
   const p = state.products.find((x) => x.id === input.productId);
   if (!p || input.qty < 1 || input.qty > p.stock || input.price < 1) return null;
+  if (input.at && new Date(input.at).getTime() > Date.now()) return null;
   const sale: Sale = {
-    id: uid('s'), at: new Date().toISOString(), productId: p.id, name: p.name,
+    id: uid('s'), at: input.at ?? new Date().toISOString(), productId: p.id, name: p.name,
     qty: input.qty, price: input.price, cost: p.cost, channel: input.channel ?? 'shop',
   };
   commit({
@@ -363,7 +368,7 @@ export function recordSale(input: { productId: string; qty: number; price: numbe
     sales: [...state.sales, sale],
     products: state.products.map((x) => (x.id === p.id ? { ...x, stock: x.stock - input.qty } : x)),
   });
-  if (LIVE) remote.recordSale(sale).catch(oops);
+  if (LIVE) remote.recordSale(sale, !!input.at).catch(oops);
   return sale;
 }
 

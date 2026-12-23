@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarList, ColumnChart, TableView } from '../../components/admin/Charts';
 import { PageHead } from '../../components/admin/AdminLayout';
+import { LogSaleSheet } from '../../components/admin/LogSaleSheet';
 import { OwnerApp, useOwnerAppReady } from '../../components/admin/OwnerApp';
 import { Icon, type IconName } from '../../components/Icon';
 import { ProductImage } from '../../components/ProductImage';
@@ -90,6 +91,7 @@ export default function AdminDashboard() {
   const day = useMemo(() => dayReport(sales, expenses, now), [sales, expenses, now]);
   const stock = useMemo(() => stockTotals(products), [products]);
   const ready = useOwnerAppReady();
+  const [logging, setLogging] = useState(false);
 
   // Sales so far this month against the same days of last month, so a half-month isn't compared with a whole one.
   const lastSoFar = useMemo(() => {
@@ -171,8 +173,19 @@ export default function AdminDashboard() {
       </PageHead>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-[18px] py-5 lg:px-10 lg:py-8">
         {/* The big figure is today's sales, the one she checks through the day; the month so far sits under it. */}
-        <Link to="/admin/inventory?tab=sales" className="block rounded-[24px] bg-sun p-5 lg:p-7">
-          <div className="text-xs font-bold text-badge-ink">Sales today</div>
+        {/* The whole card opens the sales history; the Log sale button sits above that link. */}
+        <div className="relative rounded-[24px] bg-sun p-5 lg:p-7">
+          <Link to="/admin/inventory?tab=sales" aria-label="Sales history" className="absolute inset-0 rounded-[24px]" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-xs font-bold text-badge-ink">Sales today</div>
+            <button
+              type="button"
+              onClick={() => setLogging(true)}
+              className="relative z-10 -my-1 flex items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-xs font-bold text-white"
+            >
+              <Icon name="plus" size={12} stroke={2.6} /> Log sale
+            </button>
+          </div>
           <div className="mt-1 text-[40px] font-extrabold leading-none tracking-tight lg:text-[52px]">{ksh(today.total)}</div>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-badge-ink">
             {today.change !== null ? <Change pct={today.change} against={`on last ${today.weekday} by this time`} /> : null}
@@ -191,7 +204,7 @@ export default function AdminDashboard() {
               </div>
             ) : null}
           </div>
-        </Link>
+        </div>
 
         <div className="grid grid-cols-2 gap-3">
           <Tile
@@ -329,6 +342,8 @@ export default function AdminDashboard() {
 
         {ready ? <OwnerApp /> : null}
       </div>
+
+      {logging ? <LogSaleSheet onClose={() => setLogging(false)} /> : null}
     </>
   );
 }

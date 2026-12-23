@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CATEGORIES } from '../../lib/config';
 import { digits, ksh, num } from '../../lib/format';
 import { fileToDataUrl } from '../../lib/image';
-import { saleProfit } from '../../lib/reports';
+import { dayKey, saleProfit } from '../../lib/reports';
 import { featureProduct, recordSale, removeProduct, removeSlide, storePhoto, undoSale, updateProduct, useData } from '../../lib/store';
 import { toast } from '../../lib/toast';
 import type { Product, SaleChannel } from '../../lib/types';
@@ -38,11 +38,27 @@ function Switch({ on, onChange, label, hint }: { on: boolean; onChange: () => vo
   );
 }
 
-/** Selling is the most common reason to open a product, so it comes first. Also used by "Log sale" in the sales history. */
+type When = 'today' | 'yesterday' | 'other';
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const daysAgo = (n: number) => {
+  const t = new Date();
+  return dayKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() - n));
+};
+/** An earlier day (YYYY-MM-DD) at the current time of day: the day is what counts, the hour is a guess either way. */
+function onDay(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  const t = new Date();
+  return new Date(y, m - 1, d, t.getHours(), t.getMinutes()).toISOString();
+}
+
+/** Selling is the most common reason to open a product, so it comes first. Also used by "Log sale" on the Dashboard. */
 export function Sell({ p, done }: { p: Product; done: () => void }) {
   const [qty, setQty] = useState(1);
   const [price, setPrice] = useState(String(p.price));
   const [channel, setChannel] = useState<SaleChannel>('shop');
+  // A sale she forgot to record can go on yesterday, or any day in the last year.
+  const [when, setWhen] = useState<When>('today');
+  const [otherDay, setOtherDay] = useState('');
   const each = num(price);
   const profit = qty * (each - p.cost);
 
@@ -50,12 +66,14 @@ export function Sell({ p, done }: { p: Product; done: () => void }) {
     return <p className="rounded-xl bg-cream px-4 py-3 text-[13px] text-muted">Out of stock. Update “In stock” below when new stock arrives.</p>;
   }
 
-  const ok = qty >= 1 && qty <= p.stock && each > 0;
+  const day = when === 'yesterday' ? daysAgo(1) : when === 'other' ? otherDay : '';
+  const ok = qty >= 1 && qty <= p.stock && each > 0 && (when !== 'other' || !!otherDay);
   const record = () => {
-    const sale = ok ? recordSale({ productId: p.id, qty, price: each, channel }) : null;
+    const sale = ok ? recordSale({ productId: p.id, qty, price: each, channel, at: day ? onDay(day) : undefined }) : null;
     if (!sale) return;
+    const forDay = when === 'yesterday' ? 'For yesterday · ' : day ? `For ${Number(day.slice(8, 10))} ${MON[Number(day.slice(5, 7)) - 1]} · ` : '';
     toast('Sale recorded', {
-      detail: `You made ${signed(saleProfit(sale))}`,
+      detail: `${forDay}You made ${signed(saleProfit(sale))}`,
       image: p.images[0],
       action: { label: 'Undo', onClick: () => undoSale(sale.id) },
     });
@@ -91,12 +109,41 @@ export function Sell({ p, done }: { p: Product; done: () => void }) {
           { id: 'whatsapp', label: 'WhatsApp' },
         ]}
       />
+      <div className="flex flex-col gap-2">
+        <Segmented
+          label="When it sold"
+          value={when}
+          onChange={setWhen}
+          options={[
+            { id: 'today', label: 'Today' },
+            { id: 'yesterday', label: 'Yesterday' },
+            { id: 'other', label: 'Another day' },
+          ]}
+        />
+        {when === 'other' ? (
+          <input
+            type="date"
+            aria-label="The day it sold"
+            className="field"
+            value={otherDay}
+            min={daysAgo(365)}
+            max={daysAgo(2)}
+            onChange={(e) => setOtherDay(e.target.value)}
+          />
+        ) : null}
+      </div>
       <div className="flex items-baseline justify-between text-[13px]">
         <span className="text-muted">Your profit on this sale</span>
         <span className={`text-lg font-extrabold tabular-nums ${profit < 0 ? 'text-bad-ink' : 'text-ok-ink'}`}>{signed(profit)}</span>
       </div>
       <button type="button" onClick={record} disabled={!ok} className="rounded-xl bg-ink py-3.5 text-sm font-bold text-white disabled:bg-line disabled:text-muted-2">
-        Record sale
+        {when === 'yesterday'
+          ? 'Record sale for yesterday'
+          : when === 'other'
+            ? otherDay
+              ? `Record sale for ${Number(otherDay.slice(8, 10))} ${MON[Number(otherDay.slice(5, 7)) - 1]}`
+              : 'Choose the day'
+            : 'Record sale'}
       </button>
     </div>
   );

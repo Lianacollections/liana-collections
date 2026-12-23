@@ -251,8 +251,10 @@ export async function updateProduct(id: string, patch: Partial<Product>): Promis
   if (patch.cost !== undefined) fail(await (await db()).from('product_costs').upsert({ product_id: id, cost: patch.cost }));
 }
 
-export async function recordSale(s: Sale): Promise<void> {
-  fail(await (await db()).rpc('record_sale', { p_product_id: s.productId, p_qty: s.qty, p_price: s.price, p_channel: s.channel, p_id: s.id }));
+/** A sale logged on an earlier day carries its day (p_at, supabase/updates/2026-12-23-sale-day.sql); one made now doesn't. */
+export async function recordSale(s: Sale, earlierDay = false): Promise<void> {
+  const args = { p_product_id: s.productId, p_qty: s.qty, p_price: s.price, p_channel: s.channel, p_id: s.id };
+  fail(await (await db()).rpc('record_sale', earlierDay ? { ...args, p_at: s.at } : args));
 }
 
 export async function undoSale(id: string): Promise<void> {

@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AddItemSheet } from '../../components/admin/AddItemSheet';
 import { KitSheet } from '../../components/admin/KitSheet';
-import { LogSaleSheet } from '../../components/admin/LogSaleSheet';
 import { PageHead } from '../../components/admin/AdminLayout';
 import { ProductSheet } from '../../components/admin/ProductSheet';
 import { Icon } from '../../components/Icon';
@@ -96,7 +95,6 @@ export default function AdminInventory() {
   const [kitOpen, setKitOpen] = useState<string | null>(null); // kit id, or 'new'
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [logging, setLogging] = useState(false);
   const [search, setSearch] = useState('');
   const [show, setShow] = useState<Show>('all');
   const now = useMemo(() => new Date(), []);
@@ -293,77 +291,69 @@ export default function AdminInventory() {
 
         {tab === 'sales' ? (
           // A day at a time: each day's total, and what sold when she opens it. Today starts open.
-          <>
-            <div className="mt-4 flex justify-end">
-              <button type="button" onClick={() => setLogging(true)} className="flex items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-xs font-bold text-white">
-                <Icon name="plus" size={12} stroke={2.6} /> Log sale
-              </button>
-            </div>
-            <section className="mt-1 divide-y divide-line">
-              {days.map((d) => {
-                const open = openDays.has(d.key);
-                return (
-                  <div key={d.key}>
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() => toggleDay(d.key)}
-                      disabled={d.sales.length === 0}
-                      className="flex w-full items-center gap-3 py-3.5 text-left"
-                    >
-                      <span className="min-w-0 grow">
-                        <span className="block text-[13px] font-bold">{d.label}</span>
-                        <span className="block text-xs text-muted-2">
-                          {d.sales.length === 0
-                            ? 'No sales yet'
-                            : `${fmt(d.items)} ${d.items === 1 ? 'item' : 'items'} · ${signed(d.profit)} profit on sales`}
-                        </span>
+          <section className="mt-4 divide-y divide-line">
+            {days.map((d) => {
+              const open = openDays.has(d.key);
+              return (
+                <div key={d.key}>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => toggleDay(d.key)}
+                    disabled={d.sales.length === 0}
+                    className="flex w-full items-center gap-3 py-3.5 text-left"
+                  >
+                    <span className="min-w-0 grow">
+                      <span className="block text-[13px] font-bold">{d.label}</span>
+                      <span className="block text-xs text-muted-2">
+                        {d.sales.length === 0
+                          ? 'No sales yet'
+                          : `${fmt(d.items)} ${d.items === 1 ? 'item' : 'items'} · ${signed(d.profit)} profit on sales`}
                       </span>
-                      <span className="shrink-0 text-[15px] font-extrabold tabular-nums">{ksh(d.total)}</span>
-                      {d.sales.length ? (
-                        <Icon name="chevronDown" size={16} stroke={2.2} className={`shrink-0 text-muted-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-                      ) : (
-                        <span className="w-4 shrink-0" />
-                      )}
-                    </button>
-                    {open && d.sales.length ? (
-                      <div className="mb-3 divide-y divide-line rounded-2xl bg-white px-4 shadow-card-sm">
-                        {d.sales.map((s) => {
-                          const pr = saleProfit(s);
-                          return (
-                            <div key={s.id} className="flex items-center gap-3 py-2.5">
-                              <div className="min-w-0 grow">
-                                <div className="truncate text-[13px] font-semibold">{s.name}</div>
-                                <div className="text-xs text-muted-2">
-                                  {timeLabel(s.at)} · {s.qty} × {ksh(s.price)}
-                                </div>
-                              </div>
-                              <div className="shrink-0 text-right">
-                                <div className="text-[13px] font-bold tabular-nums">{fmt(saleTotal(s))}</div>
-                                <div className={`text-xs tabular-nums ${pr < 0 ? 'text-bad-ink' : 'text-ok-ink'}`}>{signed(pr)} profit</div>
+                    </span>
+                    <span className="shrink-0 text-[15px] font-extrabold tabular-nums">{ksh(d.total)}</span>
+                    {d.sales.length ? (
+                      <Icon name="chevronDown" size={16} stroke={2.2} className={`shrink-0 text-muted-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+                    ) : (
+                      <span className="w-4 shrink-0" />
+                    )}
+                  </button>
+                  {open && d.sales.length ? (
+                    <div className="mb-3 divide-y divide-line rounded-2xl bg-white px-4 shadow-card-sm">
+                      {d.sales.map((s) => {
+                        const pr = saleProfit(s);
+                        return (
+                          <div key={s.id} className="flex items-center gap-3 py-2.5">
+                            <div className="min-w-0 grow">
+                              <div className="truncate text-[13px] font-semibold">{s.name}</div>
+                              <div className="text-xs text-muted-2">
+                                {timeLabel(s.at)} · {s.qty} × {ksh(s.price)}
                               </div>
                             </div>
-                          );
-                        })}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-              {nextOlder ? (
-                <button type="button" onClick={showEarlier} className="w-full py-4 text-center text-[13px] font-bold text-accent">
-                  Show earlier days
-                </button>
-              ) : null}
-            </section>
-          </>
+                            <div className="shrink-0 text-right">
+                              <div className="text-[13px] font-bold tabular-nums">{fmt(saleTotal(s))}</div>
+                              <div className={`text-xs tabular-nums ${pr < 0 ? 'text-bad-ink' : 'text-ok-ink'}`}>{signed(pr)} profit</div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+            {nextOlder ? (
+              <button type="button" onClick={showEarlier} className="w-full py-4 text-center text-[13px] font-bold text-accent">
+                Show earlier days
+              </button>
+            ) : null}
+          </section>
         ) : null}
 
       </div>
 
       {openId ? <ProductSheet key={openId} productId={openId} onClose={() => setOpenId(null)} /> : null}
       {kitOpen ? <KitSheet key={kitOpen} kitId={kitOpen} onClose={() => setKitOpen(null)} /> : null}
-      {logging ? <LogSaleSheet onClose={() => setLogging(false)} /> : null}
       {adding ? (
         <AddItemSheet
           onClose={() => setAdding(false)}
