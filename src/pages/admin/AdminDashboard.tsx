@@ -9,7 +9,7 @@ import { Segmented } from '../../components/Segmented';
 import { loadSiteStats, SOURCE_NAME, type SiteStats } from '../../lib/analytics';
 import { PAY_ONLINE } from '../../lib/config';
 import { fmt, ksh, MONTHS_LONG } from '../../lib/format';
-import { dayReport, isLow, monthlyReport, saleTotal, stockTotals } from '../../lib/reports';
+import { dayKey, dayReport, isLow, monthlyReport, saleTotal, stockTotals } from '../../lib/reports';
 import { downloadReport } from '../../lib/reportDownload';
 import { adminSignOut } from '../../lib/session';
 import { useData } from '../../lib/store';
@@ -53,6 +53,17 @@ function ShopLinks() {
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** A change against an earlier period, in a small white pill: green and pointing up, or red and pointing down. */
+function Change({ pct, against }: { pct: number; against: string }) {
+  return (
+    <span className={`flex items-center gap-1 rounded-full bg-white/85 px-2 py-0.5 text-xs font-semibold ${pct >= 0 ? 'text-ok-ink' : 'text-bad-ink'}`}>
+      <Icon name="chevronDown" size={13} stroke={2.6} className={pct >= 0 ? 'rotate-180' : ''} />
+      {pct >= 0 ? '+' : ''}
+      {pct}% {against}
+    </span>
+  );
+}
+
 /** A plain number with a label: the dashboard's supporting figures. With `to`, the whole tile is a link. */
 function Tile({ label, value, tone, to }: { label: string; value: string; tone?: 'good' | 'bad'; to?: string }) {
   const inner = (
@@ -88,10 +99,25 @@ export default function AdminDashboard() {
   }, [sales, now]);
   const change = lastSoFar > 0 ? Math.round(((month.sales - lastSoFar) / lastSoFar) * 100) : null;
   const lastMonthName = MONTHS_LONG[(now.getMonth() + 11) % 12];
-  const monthOrders = orders.filter((o) => {
-    const t = new Date(o.at);
-    return o.status !== 'cancelled' && t.getMonth() === now.getMonth() && t.getFullYear() === now.getFullYear();
-  });
+
+  // Today: sales, items and orders so far, against the same weekday last week up to the same time of day,
+  // so a morning isn't compared with a whole day.
+  const today = useMemo(() => {
+    const key = dayKey(now);
+    const mine = sales.filter((s) => dayKey(new Date(s.at)) === key);
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const weekAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+    const weekAgoNow = new Date(weekAgo.getTime() + (now.getTime() - start.getTime()));
+    const before = sales.filter((s) => { const t = new Date(s.at); return t >= weekAgo && t <= weekAgoNow; }).reduce((a, s) => a + saleTotal(s), 0);
+    const total = mine.reduce((a, s) => a + saleTotal(s), 0);
+    return {
+      total,
+      items: mine.reduce((a, s) => a + s.qty, 0),
+      orders: orders.filter((o) => o.status !== 'cancelled' && dayKey(new Date(o.at)) === key).length,
+      change: before > 0 ? Math.round(((total - before) / before) * 100) : null,
+      weekday: now.toLocaleDateString('en-GB', { weekday: 'long' }),
+    };
+  }, [sales, orders, now]);
 
   const toCheck = orders.filter((o) => o.status === 'pending' && o.paymentRef).length;
   // With paying on the site off, every open order (WhatsApp or website chat) is waiting for her to confirm it.
@@ -144,21 +170,26 @@ export default function AdminDashboard() {
         <button type="button" onClick={adminSignOut} className="text-xs font-semibold text-muted-2 lg:hidden">Sign out</button>
       </PageHead>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-[18px] py-5 lg:px-10 lg:py-8">
-        {/* The one big figure: money in this month. */}
-        <Link to="/admin/inventory" className="block rounded-[24px] bg-sun p-5 lg:p-7">
-          <div className="text-xs font-bold text-badge-ink">Sales in {MONTHS_LONG[now.getMonth()]} so far</div>
-          <div className="mt-1 text-[40px] font-extrabold leading-none tracking-tight lg:text-[52px]">{ksh(month.sales)}</div>
+        {/* The big figure is today's sales, the one she checks through the day; the month so far sits under it. */}
+        <Link to="/admin/inventory?tab=sales" className="block rounded-[24px] bg-sun p-5 lg:p-7">
+          <div className="text-xs font-bold text-badge-ink">Sales today</div>
+          <div className="mt-1 text-[40px] font-extrabold leading-none tracking-tight lg:text-[52px]">{ksh(today.total)}</div>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-badge-ink">
-            {change !== null ? (
-              <span className={`flex items-center gap-1 rounded-full bg-white/85 px-2 py-0.5 ${change >= 0 ? 'text-ok-ink' : 'text-bad-ink'}`}>
-                <Icon name="chevronDown" size={13} stroke={2.6} className={change >= 0 ? 'rotate-180' : ''} />
-                {change >= 0 ? '+' : ''}
-                {change}% on the same days of {lastMonthName}
-              </span>
-            ) : null}
+            {today.change !== null ? <Change pct={today.change} against={`on last ${today.weekday} by this time`} /> : null}
             <span>
-              {fmt(month.items)} items sold · {fmt(monthOrders.length)} {monthOrders.length === 1 ? 'order' : 'orders'}
+              {fmt(today.items)} {today.items === 1 ? 'item' : 'items'} sold · {fmt(today.orders)} {today.orders === 1 ? 'order' : 'orders'}
             </span>
+          </div>
+          <div className="mt-4 border-t border-badge-ink/15 pt-3.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-xs font-bold text-badge-ink">{MONTHS_LONG[now.getMonth()]} so far</span>
+              <span className="text-lg font-extrabold tracking-tight">{ksh(month.sales)}</span>
+            </div>
+            {change !== null ? (
+              <div className="mt-1.5 flex">
+                <Change pct={change} against={`on the same days of ${lastMonthName}`} />
+              </div>
+            ) : null}
           </div>
         </Link>
 

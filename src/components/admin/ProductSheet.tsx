@@ -38,8 +38,8 @@ function Switch({ on, onChange, label, hint }: { on: boolean; onChange: () => vo
   );
 }
 
-/** Selling is the most common reason to open a product, so it comes first. */
-function Sell({ p, done }: { p: Product; done: () => void }) {
+/** Selling is the most common reason to open a product, so it comes first. Also used by "Log sale" in the sales history. */
+export function Sell({ p, done }: { p: Product; done: () => void }) {
   const [qty, setQty] = useState(1);
   const [price, setPrice] = useState(String(p.price));
   const [channel, setChannel] = useState<SaleChannel>('shop');

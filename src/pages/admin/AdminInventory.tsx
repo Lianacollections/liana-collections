@@ -1,17 +1,54 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AddItemSheet } from '../../components/admin/AddItemSheet';
 import { KitSheet } from '../../components/admin/KitSheet';
+import { LogSaleSheet } from '../../components/admin/LogSaleSheet';
 import { PageHead } from '../../components/admin/AdminLayout';
 import { ProductSheet } from '../../components/admin/ProductSheet';
 import { Icon } from '../../components/Icon';
 import { ProductImage } from '../../components/ProductImage';
 import { Segmented } from '../../components/Segmented';
-import { dayLabel, fmt, ksh, MONTHS_LONG } from '../../lib/format';
-import { isLow, monthlyReport, saleProfit, saleTotal, stockTotals } from '../../lib/reports';
+import { dayLabel, fmt, ksh, MONTHS_LONG, timeLabel } from '../../lib/format';
+import { dayKey, isLow, monthlyReport, saleProfit, saleTotal, stockTotals } from '../../lib/reports';
 import { recordSale, undoSale, useData } from '../../lib/store';
 import { toast } from '../../lib/toast';
-import type { Product } from '../../lib/types';
+import type { Product, Sale } from '../../lib/types';
+
+interface SalesDay {
+  key: string;
+  label: string;
+  total: number;
+  items: number;
+  profit: number;
+  sales: Sale[];
+}
+
+/**
+ * The sales history, a day at a time, newest first, going back `span` days. Today is always there, even before
+ * its first sale, so she can see at once how the day is going.
+ */
+function salesByDay(sales: Sale[], now: Date, span: number): SalesDay[] {
+  const today = dayKey(now);
+  const from = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (span - 1)));
+  const days = new Map<string, SalesDay>([[today, { key: today, label: 'Today', total: 0, items: 0, profit: 0, sales: [] }]]);
+  for (const s of sales) {
+    const key = dayKey(new Date(s.at));
+    if (key < from || key > today) continue;
+    let d = days.get(key);
+    if (!d) {
+      const plain = dayLabel(s.at, now);
+      const weekday = new Date(s.at).toLocaleDateString('en-GB', { weekday: 'short' });
+      d = { key, label: plain === 'Yesterday' ? plain : `${weekday} ${plain}`, total: 0, items: 0, profit: 0, sales: [] };
+      days.set(key, d);
+    }
+    d.total += saleTotal(s);
+    d.items += s.qty;
+    d.profit += saleProfit(s);
+    d.sales.push(s);
+  }
+  for (const d of days.values()) d.sales.sort((a, b) => b.at.localeCompare(a.at));
+  return [...days.values()].sort((a, b) => b.key.localeCompare(a.key));
+}
 
 // Profit by month lives on the Money page now, where rent and other costs are taken off too.
 type Tab = 'stock' | 'kits' | 'sales';
@@ -53,17 +90,46 @@ function quickSell(p: Product) {
  */
 export default function AdminInventory() {
   const { products, sales, kits, banner, expenses } = useData();
-  const [tab, setTab] = useState<Tab>('stock');
+  // The Dashboard's sales card opens this page straight on Sales.
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'sales' ? 'sales' : 'stock');
   const [kitOpen, setKitOpen] = useState<string | null>(null); // kit id, or 'new'
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [logging, setLogging] = useState(false);
   const [search, setSearch] = useState('');
   const [show, setShow] = useState<Show>('all');
   const now = useMemo(() => new Date(), []);
 
   const month = useMemo(() => monthlyReport(sales, 1, now, expenses)[0], [sales, now, expenses]);
   const stock = useMemo(() => stockTotals(products), [products]);
-  const recent = useMemo(() => sales.slice().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 25), [sales]);
+  // The history goes back 30 days at a time, as far as she wants to look.
+  const [span, setSpan] = useState(30);
+  const days = useMemo(() => salesByDay(sales, now, span), [sales, now, span]);
+  const oldestShown = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (span - 1)));
+  /** The newest day before the ones shown that has a sale, if any. */
+  const nextOlder = useMemo(() => {
+    let best = '';
+    for (const s of sales) {
+      const k = dayKey(new Date(s.at));
+      if (k < oldestShown && k > best) best = k;
+    }
+    return best || null;
+  }, [sales, oldestShown]);
+  // 30 more days, and always far enough to reach the next day that had sales, so a quiet spell never looks empty.
+  const showEarlier = () => {
+    if (!nextOlder) return;
+    const back = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(`${nextOlder}T00:00:00`).getTime()) / 86_400_000) + 1;
+    setSpan((n) => Math.max(n + 30, back));
+  };
+  const [openDays, setOpenDays] = useState<Set<string>>(() => new Set([dayKey(now)]));
+  const toggleDay = (key: string) =>
+    setOpenDays((was) => {
+      const next = new Set(was);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   const featured = new Set(banner.filter((s) => s.kind === 'product' && s.active).map((s) => s.productId));
 
   const counts: Record<Show, number> = {
@@ -226,32 +292,78 @@ export default function AdminInventory() {
         ) : null}
 
         {tab === 'sales' ? (
-          <section className="mt-4 divide-y divide-line">
-            {recent.length === 0 ? <p className="py-10 text-center text-[13px] text-muted-2">No sales yet.</p> : null}
-            {recent.map((s) => {
-              const pr = saleProfit(s);
-              return (
-                <div key={s.id} className="flex items-center gap-3 py-3">
-                  <div className="min-w-0 grow">
-                    <div className="truncate text-[13px] font-semibold">{s.name}</div>
-                    <div className="text-xs text-muted-2">
-                      {dayLabel(s.at, now)} · {s.qty} × {ksh(s.price)}
-                    </div>
+          // A day at a time: each day's total, and what sold when she opens it. Today starts open.
+          <>
+            <div className="mt-4 flex justify-end">
+              <button type="button" onClick={() => setLogging(true)} className="flex items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-xs font-bold text-white">
+                <Icon name="plus" size={12} stroke={2.6} /> Log sale
+              </button>
+            </div>
+            <section className="mt-1 divide-y divide-line">
+              {days.map((d) => {
+                const open = openDays.has(d.key);
+                return (
+                  <div key={d.key}>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => toggleDay(d.key)}
+                      disabled={d.sales.length === 0}
+                      className="flex w-full items-center gap-3 py-3.5 text-left"
+                    >
+                      <span className="min-w-0 grow">
+                        <span className="block text-[13px] font-bold">{d.label}</span>
+                        <span className="block text-xs text-muted-2">
+                          {d.sales.length === 0
+                            ? 'No sales yet'
+                            : `${fmt(d.items)} ${d.items === 1 ? 'item' : 'items'} · ${signed(d.profit)} profit on sales`}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[15px] font-extrabold tabular-nums">{ksh(d.total)}</span>
+                      {d.sales.length ? (
+                        <Icon name="chevronDown" size={16} stroke={2.2} className={`shrink-0 text-muted-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+                      ) : (
+                        <span className="w-4 shrink-0" />
+                      )}
+                    </button>
+                    {open && d.sales.length ? (
+                      <div className="mb-3 divide-y divide-line rounded-2xl bg-white px-4 shadow-card-sm">
+                        {d.sales.map((s) => {
+                          const pr = saleProfit(s);
+                          return (
+                            <div key={s.id} className="flex items-center gap-3 py-2.5">
+                              <div className="min-w-0 grow">
+                                <div className="truncate text-[13px] font-semibold">{s.name}</div>
+                                <div className="text-xs text-muted-2">
+                                  {timeLabel(s.at)} · {s.qty} × {ksh(s.price)}
+                                </div>
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <div className="text-[13px] font-bold tabular-nums">{fmt(saleTotal(s))}</div>
+                                <div className={`text-xs tabular-nums ${pr < 0 ? 'text-bad-ink' : 'text-ok-ink'}`}>{signed(pr)} profit</div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                   </div>
-                  <div className="shrink-0 text-right">
-                    <div className={`text-[13px] font-bold ${pr < 0 ? 'text-bad-ink' : 'text-ok-ink'}`}>{signed(pr)}</div>
-                    <div className="text-xs text-muted-3">of {fmt(saleTotal(s))}</div>
-                  </div>
-                </div>
-              );
-            })}
-          </section>
+                );
+              })}
+              {nextOlder ? (
+                <button type="button" onClick={showEarlier} className="w-full py-4 text-center text-[13px] font-bold text-accent">
+                  Show earlier days
+                </button>
+              ) : null}
+            </section>
+          </>
         ) : null}
 
       </div>
 
       {openId ? <ProductSheet key={openId} productId={openId} onClose={() => setOpenId(null)} /> : null}
       {kitOpen ? <KitSheet key={kitOpen} kitId={kitOpen} onClose={() => setKitOpen(null)} /> : null}
+      {logging ? <LogSaleSheet onClose={() => setLogging(false)} /> : null}
       {adding ? (
         <AddItemSheet
           onClose={() => setAdding(false)}

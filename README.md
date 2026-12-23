@@ -80,6 +80,9 @@ Profit on sales (selling price minus buying price) is not what the shop keeps, b
 - **Today's figure:** today takes its share of the month's monthly bills, spread evenly over the days. Rent is paid once but earned every day.
 - **Summaries:** the Money page has Costs, By month (the last 12 months) and By year (sales, profit on sales, costs, what was left, and costs by type).
 - **Inventory:** its green card is profit on sales before costs, and links to Money.
+- **Sales today:** the Dashboard's yellow card leads with today's sales, items and orders. It compares today with the same weekday last week up to the same time of day, and shows the month so far beneath. Tapping the card opens the sales history.
+- **Sales history:** Inventory > Sales lists sales a day at a time, each day with its total. Tapping a day shows what sold and when. Today is open to start with, and "Show earlier days" goes back 30 days at a time, as far as the history goes.
+- **Log sale:** a small button above the sales history. Pick the item (this month's best sellers come first, with a search box), then use the same quantity, price and where-it-sold form as on a product (`src/components/admin/LogSaleSheet.tsx`). It records the sale now and takes it off stock. Undo is on the notice that follows.
 - **Monthly report (PDF):** every month in Money > By month has a download button. In a month's first week the Dashboard also offers last month's report.
   - **Contents:** page 1 is the month at a glance: profit after costs against the month before, a bar showing where the money from sales went (goods, costs, profit), the busiest days of the week (average sales per weekday), and profit month by month. Then a summary, where sales came from, best sellers, costs by type and every cost.
   - **Month in progress:** it is marked "so far" and isn't compared with the month before.
